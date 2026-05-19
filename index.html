@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JP Exit Popup to LINE Prototype</title>
+    <style>
+      :root {
+        --ink: #1d242b;
+        --muted: #5d6975;
+        --line: #d8dee4;
+        --surface: #ffffff;
+        --soft: #f4f7f8;
+        --accent: #0b7a75;
+        --accent-dark: #075c58;
+        --warn: #a15c00;
+        --shadow: 0 18px 50px rgba(28, 40, 48, 0.18);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+          "Yu Gothic", "Noto Sans JP", sans-serif;
+        background: var(--soft);
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      .app-shell {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 360px minmax(0, 1fr);
+      }
+
+      .control-panel {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        padding: 24px;
+        overflow: auto;
+        background: #172027;
+        color: #f8fbfc;
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .control-panel h1 {
+        margin: 0 0 8px;
+        font-size: 21px;
+        line-height: 1.25;
+        letter-spacing: 0;
+      }
+
+      .control-panel p {
+        margin: 0;
+        color: #b9c4ca;
+        line-height: 1.55;
+        font-size: 13px;
+      }
+
+      .section {
+        margin-top: 22px;
+        padding-top: 18px;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+      }
+
+      .section h2 {
+        margin: 0 0 10px;
+        font-size: 14px;
+        letter-spacing: 0;
+      }
+
+      .spec-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .spec-item {
+        padding: 10px 12px;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 8px;
+      }
+
+      .spec-label {
+        color: #d8f2ef;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .spec-value {
+        margin-top: 4px;
+        color: #f8fbfc;
+        font-size: 13px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .action-button {
+        min-height: 40px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 7px;
+        background: #f8fbfc;
+        color: #172027;
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      .action-button.secondary {
+        background: transparent;
+        color: #f8fbfc;
+      }
+
+      .timeline {
+        display: grid;
+        gap: 8px;
+      }
+
+      .timeline-row {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: 8px;
+        align-items: start;
+      }
+
+      .step-dot {
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #d8f2ef;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .timeline-row.active .step-dot {
+        background: #d8f2ef;
+        color: #172027;
+      }
+
+      .timeline-text {
+        color: #c9d4d9;
+        font-size: 12px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .timeline-row.active .timeline-text {
+        color: #fff;
+      }
+
+      .site {
+        position: relative;
+        min-height: 100vh;
+        overflow: hidden;
+      }
+
+      .top-banner {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 20px;
+        background: #0b7a75;
+        color: #fff;
+        font-size: 13px;
+      }
+
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 42px;
+        background: rgba(255, 255, 255, 0.94);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .brand {
+        font-weight: 800;
+        font-size: 20px;
+        letter-spacing: 0.04em;
+      }
+
+      .nav-links {
+        display: flex;
+        gap: 22px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+        gap: 38px;
+        padding: 64px 56px 38px;
+        background: #f9fbfb;
+      }
+
+      .hero h2 {
+        margin: 0;
+        font-size: clamp(32px, 5vw, 58px);
+        line-height: 1.05;
+        letter-spacing: 0;
+      }
+
+      .hero p {
+        max-width: 580px;
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 1.8;
+      }
+
+      .hero-actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      .shop-button {
+        min-height: 44px;
+        padding: 0 18px;
+        border: 1px solid var(--ink);
+        border-radius: 6px;
+        background: var(--ink);
+        color: #fff;
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      .shop-button.light {
+        background: #fff;
+        color: var(--ink);
+      }
+
+      .product-visual {
+        min-height: 420px;
+        border-radius: 8px;
+        background:
+          linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)),
+          url("https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1100&q=80");
+        background-size: cover;
+        background-position: center;
+        box-shadow: 0 20px 50px rgba(55, 68, 76, 0.16);
+      }
+
+      .content-band {
+        padding: 38px 56px 140px;
+        background: #fff;
+      }
+
+      .product-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .product-card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      .product-card img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+      }
+
+      .product-card div {
+        padding: 14px;
+      }
+
+      .product-card strong {
+        display: block;
+        font-size: 15px;
+      }
+
+      .product-card span {
+        display: block;
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .exit-zone {
+        position: fixed;
+        top: 0;
+        left: 360px;
+        right: 0;
+        height: 24px;
+        z-index: 15;
+        pointer-events: none;
+        background: rgba(11, 122, 117, 0.1);
+        border-bottom: 1px dashed rgba(11, 122, 117, 0.45);
+      }
+
+      .exit-zone span {
+        position: absolute;
+        right: 16px;
+        top: 4px;
+        font-size: 11px;
+        color: var(--accent-dark);
+      }
+
+      .popup {
+        position: fixed;
+        right: 30px;
+        bottom: 28px;
+        width: min(360px, calc(100vw - 32px));
+        background: var(--surface);
+        border: 1px solid rgba(29, 36, 43, 0.12);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        transform: translateY(calc(100% + 40px));
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 240ms ease;
+        z-index: 30;
+      }
+
+      .popup.visible {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .popup-header {
+        position: relative;
+        padding: 20px 22px;
+        color: #fff;
+        background: var(--accent);
+      }
+
+      .popup-header h3 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.35;
+        letter-spacing: 0;
+      }
+
+      .popup-header p {
+        margin: 8px 0 0;
+        color: rgba(255, 255, 255, 0.88);
+        line-height: 1.55;
+        font-size: 13px;
+      }
+
+      .close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.16);
+        color: #fff;
+        cursor: pointer;
+        font-size: 20px;
+      }
+
+      .popup-body {
+        padding: 18px 22px 20px;
+      }
+
+      .submit {
+        width: 100%;
+        min-height: 44px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+        font-weight: 800;
+      }
+
+      .popup-offer {
+        display: grid;
+        gap: 12px;
+      }
+
+      .offer-note {
+        padding: 12px;
+        border: 1px solid #d7e7e5;
+        border-radius: 8px;
+        background: #f0faf8;
+        color: var(--accent-dark);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .line-button {
+        width: 100%;
+        min-height: 46px;
+        border: 0;
+        border-radius: 6px;
+        background: #06c755;
+        color: #fff;
+        cursor: pointer;
+        font-weight: 900;
+      }
+
+      .state-card {
+        display: none;
+        padding: 24px 22px 26px;
+        text-align: center;
+      }
+
+      .state-card.active {
+        display: block;
+      }
+
+      .state-icon {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        margin: 0 auto 12px;
+        border-radius: 999px;
+        color: #fff;
+        background: var(--accent);
+        font-weight: 900;
+      }
+
+      .state-card h3 {
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .state-card p {
+        margin: 9px 0 0;
+        color: var(--muted);
+        line-height: 1.65;
+        font-size: 13px;
+      }
+
+      .unification-preview {
+        position: fixed;
+        right: 30px;
+        top: 74px;
+        width: min(420px, calc(100vw - 32px));
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: 0 18px 50px rgba(28, 40, 48, 0.16);
+        overflow: hidden;
+        transform: translateX(calc(100% + 60px));
+        opacity: 0;
+        transition:
+          transform 360ms ease,
+          opacity 240ms ease;
+        z-index: 25;
+      }
+
+      .unification-preview.visible {
+        transform: translateX(0);
+        opacity: 1;
+      }
+
+      .unification-top {
+        padding: 14px 18px;
+        background: #f4f7f8;
+        border-bottom: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .unification-top strong {
+        color: var(--ink);
+      }
+
+      .unification-body {
+        padding: 22px 24px;
+        line-height: 1.75;
+      }
+
+      .unification-body h3 {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+
+      .line-cta {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 11px 18px;
+        border-radius: 6px;
+        background: #06c755;
+        color: #fff;
+        font-weight: 800;
+        text-decoration: none;
+      }
+
+      .line-page {
+        position: fixed;
+        inset: 0 0 0 360px;
+        display: none;
+        place-items: center;
+        padding: 32px;
+        background: rgba(244, 247, 248, 0.96);
+        z-index: 40;
+      }
+
+      .line-page.visible {
+        display: grid;
+      }
+
+      .line-content {
+        width: min(560px, 100%);
+        padding: 34px;
+        text-align: center;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: var(--shadow);
+      }
+
+      .line-content h2 {
+        margin: 12px 0 8px;
+        font-size: 28px;
+        letter-spacing: 0;
+      }
+
+      .line-content p {
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .line-chat {
+        margin: 18px auto;
+        max-width: 360px;
+        padding: 14px;
+        border-radius: 18px;
+        background: #e9f7e8;
+        text-align: left;
+        border: 1px solid #c9e8c7;
+      }
+
+      .line-chat strong {
+        display: block;
+        margin-bottom: 6px;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 26px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: rgba(11, 122, 117, 0.12);
+        color: var(--accent-dark);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      @media (max-width: 980px) {
+        .app-shell {
+          grid-template-columns: 1fr;
+          width: 100vw;
+          max-width: 100vw;
+          overflow-x: hidden;
+        }
+
+        .control-panel {
+          position: relative;
+          height: auto;
+          width: 100vw;
+          max-width: 100vw;
+          min-width: 0;
+          overflow-x: hidden;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+        }
+
+        .spec-item,
+        .timeline-row {
+          width: 100%;
+          max-width: calc(100vw - 48px);
+          min-width: 0;
+        }
+
+        .site {
+          min-height: 900px;
+        }
+
+        .hero,
+        .product-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .hero {
+          padding: 42px 24px;
+        }
+
+        .nav,
+        .content-band {
+          padding-left: 24px;
+          padding-right: 24px;
+        }
+
+        .nav-links {
+          display: none;
+        }
+
+        .exit-zone {
+          display: none;
+        }
+
+        .popup {
+          right: 16px;
+          bottom: 16px;
+        }
+
+        .unification-preview {
+          right: 16px;
+          top: 18px;
+        }
+
+        .line-page {
+          inset: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="control-panel" aria-label="Prototype controls">
+        <h1>JP Exit Popup to LINE Prototype</h1>
+        <p>
+          プロトタイプ全体を日本語に統一。LINE ダイアログはエンドユーザーが実際に見るコピーをそのまま使用しています。
+        </p>
+
+        <section class="section">
+          <h2>本プロトタイプのトリガー設定</h2>
+          <div class="spec-list">
+            <div class="spec-item">
+              <div class="spec-label">Trigger type</div>
+              <div class="spec-value">
+                Exit Intent。PC：マウスが viewport 上部を出たときにトリガー（mouseleave）。
+                モバイル fallback：viewport の 30% 以上スクロールアップしたときにトリガー（基準は現在の viewport 高さ、ページ全体の高さではない）。
+                本プロトタイプは「マウスを検知エリア上部に移動」で PC 動作をシミュレート。
+                PRD spec には PC 検知シナリオ（タブ切替・ウィンドウ閉じる・URL バークリック・戻る）を明記することを推奨。
+              </div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">ツール種別</div>
+              <div class="spec-value">
+                Smart Redirect Tool でサイト誘導と ID 連携を実現。プラグインをクリックするとブランドの LINE OA へ誘導し、
+                ID 連携認証メッセージを自動送信します。
+              </div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">Popup action</div>
+              <div class="spec-value">
+                訪問者が popup の CTA をクリックすると Unification Link へ遷移。popup では個人情報フォームは表示しません。
+              </div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">表示頻度</div>
+              <div class="spec-value">
+                デモはいつでもリセット可能。本番推奨：同一訪問者につき 1 セッションまたは 1 日あたり最大 1 回。
+              </div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">クリック後の動作</div>
+              <div class="spec-value">
+                CTA が Unification Link を開き、訪問者はブランドの LINE 公式アカウントへ移動します。
+                LINE 進入後、ID 連携確認メッセージ（連携コード）が自動送信されます。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>操作</h2>
+          <div class="actions">
+            <button id="manualTrigger" class="action-button" type="button">今すぐトリガー</button>
+            <button id="resetDemo" class="action-button secondary" type="button">リセット</button>
+          </div>
+          <p style="margin-top: 10px">
+            PC では右側のサイト画面の最上部にマウスを移動するとトリガーできます。「今すぐトリガー」をクリックして直接フローを確認することもできます。
+          </p>
+        </section>
+
+        <section class="section">
+          <h2>現在のステータス</h2>
+          <div class="timeline">
+            <div class="timeline-row active" data-step="waiting">
+              <div class="step-dot">1</div>
+              <div class="timeline-text">トリガー条件の待機中</div>
+            </div>
+            <div class="timeline-row" data-step="popup">
+              <div class="step-dot">2</div>
+              <div class="timeline-text">Exit popup に LINE 誘導 CTA を表示</div>
+            </div>
+            <div class="timeline-row" data-step="unification">
+              <div class="step-dot">3</div>
+              <div class="timeline-text">CTA クリックで Unification Link へ遷移</div>
+            </div>
+            <div class="timeline-row" data-step="line">
+              <div class="step-dot">4</div>
+              <div class="timeline-text">LINE 公式アカウントへ誘導</div>
+            </div>
+            <div class="timeline-row" data-step="verified">
+              <div class="step-dot">5</div>
+              <div class="timeline-text">認証コードを自動送信し、ID 連携を完了</div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="site" aria-label="Brand website demo">
+        <div class="exit-zone" aria-hidden="true">
+          <span id="exitHint">Exit intent 検知エリア：マウスをここに移動するとトリガー</span>
+        </div>
+
+        <div class="top-banner">
+          <span>JP デモサイト：日本コスメブランド公式サイト</span>
+          <span>このエリアが実際のブランドサイトコンテンツです</span>
+        </div>
+
+        <nav class="nav">
+          <div class="brand">碧花ビューティ</div>
+          <div class="nav-links">
+            <span>新商品</span>
+            <span>スキンケア</span>
+            <span>ランキング</span>
+            <span>店舗情報</span>
+          </div>
+        </nav>
+
+        <section class="hero">
+          <div>
+            <span class="status-pill">JP EC demo site</span>
+            <h2>サイトを離れる前に、LINE で高意欲ユーザーをつなぎとめる。</h2>
+            <p>
+              これは JP EC サイトのシナリオです。訪問者が商品を閲覧中にマウスがページを離れようとすると、
+              右下に Smart Redirect Tool の exit popup が表示され、LINE 公式アカウントへの登録と ID 連携を促します。
+            </p>
+            <div class="hero-actions">
+              <button class="shop-button" type="button">商品を見る</button>
+              <button class="shop-button light" type="button">レビューを見る</button>
+            </div>
+          </div>
+          <div class="product-visual" role="img" aria-label="Beauty product visual"></div>
+        </section>
+
+        <section class="content-band">
+          <div class="product-grid">
+            <article class="product-card">
+              <img
+                src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=700&q=80"
+                alt="Serum product"
+              />
+              <div>
+                <strong>透明感美容液</strong>
+                <span>¥4,800</span>
+              </div>
+            </article>
+            <article class="product-card">
+              <img
+                src="https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=700&q=80"
+                alt="Cream product"
+              />
+              <div>
+                <strong>保湿クリーム</strong>
+                <span>¥3,900</span>
+              </div>
+            </article>
+            <article class="product-card">
+              <img
+                src="https://images.unsplash.com/photo-1571781926291-c477ebfd024b?auto=format&fit=crop&w=700&q=80"
+                alt="Skincare bottle"
+              />
+              <div>
+                <strong>クレンジングオイル</strong>
+                <span>¥2,700</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <aside id="popup" class="popup" aria-label="Exit popup" aria-live="polite">
+          <div id="popupOffer">
+            <div class="popup-header">
+              <button id="closePopup" class="close" type="button" aria-label="Close">×</button>
+              <h3>お待ちください</h3>
+              <p>公式LINEで、あなたに合った再入荷情報やおすすめを受け取れます。</p>
+            </div>
+            <div class="popup-body popup-offer">
+              <div class="offer-note">
+                注：ここはフォームではありません。訪問者は CTA をクリックするだけで、Smart Redirect Tool 経由で
+                LINE 公式アカウントに移動し、ID 連携確認メッセージが自動送信されます。
+              </div>
+              <button id="openUnification" class="line-button" type="button">
+                LINEで受け取る
+              </button>
+              <button id="dismissOffer" class="submit" type="button" style="background: #eef3f4; color: #42505a">
+                今は受け取らない
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <aside id="unificationPreview" class="unification-preview" aria-label="Unification link preview">
+          <div class="unification-top">
+            Smart Redirect Tool: <strong>https://maac.link/u/aoi-beauty-line</strong><br />
+            遷移先: <strong>ブランド LINE 公式アカウント</strong>
+          </div>
+          <div class="unification-body">
+            <h3>LINE に移動します</h3>
+            <p>
+              これは Smart Redirect Tool / Unification Link を表しています。実際の体験では直接 LINE が開くか、
+              中継ページで LINE 公式アカウントへ移動することを案内します。
+            </p>
+            <p style="font-size: 12px; color: var(--muted)">
+              クリック後、システムはユーザーをブランドの LINE OA に誘導し、ID 連携確認メッセージを自動で表示します。
+            </p>
+            <a id="goLine" class="line-cta" href="#">LINE を開く</a>
+          </div>
+        </aside>
+
+        <section id="linePage" class="line-page" aria-label="LINE destination preview">
+          <div class="line-content">
+            <div class="state-icon">✓</div>
+            <h2>LINE 公式アカウントを開きました</h2>
+            <p>
+              訪問者は LINE アプリまたは LINE Web でブランドの公式アカウントを開きます。
+              システムが自動で ID 連携確認メッセージを送信し、Web サイトと LINE の ID 連携が完了します。
+            </p>
+            <div class="line-chat">
+              <strong>碧花ビューティ 公式 LINE</strong>
+              以下はシステムが自動送信した ID 連携確認メッセージです。<br /><br />
+              認証コードを送信しました。<br />
+              このメッセージにより、Webサイト上の行動データとLINE上のユーザー情報を連携します。<br />
+              <strong>連携コード：SRT-8K42</strong>
+            </div>
+            <button id="closeLine" class="shop-button" type="button">サイトに戻る</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script>
+      const popup = document.getElementById("popup");
+      const unificationPreview = document.getElementById("unificationPreview");
+      const linePage = document.getElementById("linePage");
+      const exitHint = document.getElementById("exitHint");
+      const steps = Array.from(document.querySelectorAll(".timeline-row"));
+
+      let canExitTrigger = false;
+      let alreadyTriggered = false;
+      let timer = null;
+
+      function setStep(step) {
+        steps.forEach((row) => row.classList.toggle("active", row.dataset.step === step));
+      }
+
+      function openPopup() {
+        if (alreadyTriggered) return;
+        alreadyTriggered = true;
+        popup.classList.add("visible");
+        setStep("popup");
+      }
+
+      function resetDemo() {
+        canExitTrigger = false;
+        alreadyTriggered = false;
+        popup.classList.remove("visible");
+        unificationPreview.classList.remove("visible");
+        linePage.classList.remove("visible");
+        setStep("waiting");
+        exitHint.textContent = "Exit intent が有効：マウスをここに移動するとポップアップが表示されます";
+        if (timer) clearInterval(timer);
+        canExitTrigger = true;
+      }
+
+      function showPrototypeState(state) {
+        if (state === "popup") {
+          openPopup();
+        }
+        if (state === "unification") {
+          openPopup();
+          popup.classList.remove("visible");
+          unificationPreview.classList.add("visible");
+          setStep("unification");
+        }
+        if (state === "line" || state === "verified") {
+          linePage.classList.add("visible");
+          setStep("verified");
+        }
+      }
+
+      document.getElementById("manualTrigger").addEventListener("click", openPopup);
+      document.getElementById("resetDemo").addEventListener("click", resetDemo);
+      document.getElementById("closePopup").addEventListener("click", () => {
+        popup.classList.remove("visible");
+      });
+      document.getElementById("dismissOffer").addEventListener("click", () => {
+        popup.classList.remove("visible");
+      });
+
+      document.addEventListener("mousemove", (event) => {
+        const isInSiteArea = event.clientX > 360;
+        if (canExitTrigger && !alreadyTriggered && isInSiteArea && event.clientY <= 24) {
+          openPopup();
+        }
+      });
+
+      document.getElementById("openUnification").addEventListener("click", () => {
+        popup.classList.remove("visible");
+        unificationPreview.classList.add("visible");
+        setStep("unification");
+      });
+
+      document.getElementById("goLine").addEventListener("click", (event) => {
+        event.preventDefault();
+        unificationPreview.classList.remove("visible");
+        popup.classList.remove("visible");
+        linePage.classList.add("visible");
+        setStep("verified");
+      });
+
+      document.getElementById("closeLine").addEventListener("click", () => {
+        linePage.classList.remove("visible");
+      });
+
+      resetDemo();
+      showPrototypeState(new URLSearchParams(window.location.search).get("state"));
+    </script>
+  </body>
+</html>
